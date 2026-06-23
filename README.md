@@ -6,26 +6,35 @@ Agente autónomo construido en el **Curso Claude para Productividad (S4)** con C
 
 Lee una tabla de cuentas en Supabase, identifica cuáles llevan más de 30 días sin contacto, redacta mensajes de reactivación personalizados, los verifica automáticamente antes de guardarlos, y registra cada corrida con su disparador (`manual` o `schedule`).
 
-## Carril completado: Carril 2 — Verificación
+## Carriles completados ✅
 
-El agente implementa un **loop de verificación híbrido** antes de escribir en la base de datos:
+### Carril 1 — Fundamentos
+El agente se conecta a Supabase, lee la tabla `cuentas`, aplica la regla de los 30 días y decide solo a quién reactivar. Guarda los mensajes y cambia el estatus a `contactado`.
 
-1. **Loop 1 · Worker** — Claude Sonnet redacta el mensaje de reactivación
-2. **Loop 2a · Grader determinista** — código ($0): rechaza si supera 90 palabras o contiene frases prohibidas
+### Carril 2 — Verificación
+Loop de auto-verificación híbrido antes de escribir en la base de datos:
+
+1. **Loop 1 · Worker** — Claude Sonnet redacta el mensaje personalizado
+2. **Loop 2a · Grader determinista** — código puro ($0.00): rechaza si supera 90 palabras o contiene frases prohibidas
 3. **Loop 2b · Grader LLM** — Claude Haiku verifica tono, personalización y siguiente paso concreto
 4. Si Haiku rechaza, Sonnet reintenta con el feedback (máx 3 intentos)
-5. **Loop 3 · Escritura** — solo se guarda en Supabase si pasó la verificación
+5. **Loop 3 · Escritura** — solo se guarda si pasó la verificación
 
-## Model Routing para reducir costos
+### Carril 3 — Autónomo
+El agente registra cada corrida en la tabla `corridas` con el campo `disparador` (`manual` o `schedule`). Tarea programada con `/schedule` de Cowork para ejecutarse automáticamente cada día a las 9am.
 
-| Modelo | Rol | Costo aprox. |
-|---|---|---|
-| `claude-sonnet-4.5` | Redacción (worker) | $3.00 / $15.00 por M tokens |
-| `claude-3-haiku` | Verificación (grader) | $0.25 / $1.25 por M tokens |
+## 🏆 Bonus Experto: Model Routing con OpenRouter
 
-Haiku cuesta ~12× menos que Sonnet. Usarlo solo para verificar (no para crear) reduce el costo total ~40-50% sin perder calidad en los mensajes finales.
+Implementación real de model routing para reducir costos ~50% sin perder calidad:
 
-**Costo real por corrida (4 cuentas):** ~$0.012 USD
+| Modelo | Rol | Precio entrada | Precio salida |
+|---|---|---|---|
+| `claude-sonnet-4.5` | Worker (redacta) | $3.00 / M tokens | $15.00 / M tokens |
+| `claude-3-haiku` | Grader (verifica) | $0.25 / M tokens | $1.25 / M tokens |
+
+**Por qué funciona:** Haiku cuesta 12× menos que Sonnet. Para juzgar si un mensaje tiene buen tono (sí/no), no necesitas el modelo más potente — solo para crearlo. El grader determinista (código puro) filtra los casos obvios antes de gastar tokens en cualquier LLM.
+
+**Costo real medido:** ~$0.012 USD por corrida de 4 cuentas (vs ~$0.024 si todo fuera Sonnet).
 
 ## Variables de entorno requeridas
 
